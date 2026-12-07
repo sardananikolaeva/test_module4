@@ -75,7 +75,6 @@
     font-style: italic;
   }
 
-  /* === Поля ученика === */
   .fields {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -117,31 +116,14 @@
     font-size: .92rem;
     line-height: 1.5;
   }
-  .send-status.ok {
-    background: #dcfce7;
-    color: #15803d;
-    border: 1px solid #86efac;
-  }
-  .send-status.error {
-    background: #fee2e2;
-    color: #b91c1c;
-    border: 1px solid #fca5a5;
-  }
-  .send-status.info {
-    background: #e0e7ff;
-    color: #4338ca;
-    border: 1px solid #a5b4fc;
-  }
+  .send-status.ok    { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+  .send-status.error { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+  .send-status.info  { background: #e0e7ff; color: #4338ca; border: 1px solid #a5b4fc; }
 
   .item { padding: 13px 0; border-top: 1px dashed #e2e8f0; }
   .item:first-of-type { border-top: none; }
 
-  .q {
-    margin: 0 0 10px;
-    font-size: 1rem;
-    line-height: 1.55;
-  }
-
+  .q { margin: 0 0 10px; font-size: 1rem; line-height: 1.55; }
   .num { color: #6366f1; font-weight: 700; margin-right: 4px; }
 
   .options { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -196,11 +178,7 @@
   .feedback.ok { color: #15803d; }
   .feedback.no { color: #b91c1c; }
 
-  .actions {
-    display: flex;
-    justify-content: center;
-    margin: 26px 0 10px;
-  }
+  .actions { display: flex; justify-content: center; margin: 26px 0 10px; }
 
   .btn {
     font: inherit;
@@ -249,15 +227,8 @@
   .result .emoji { font-size: 2.6rem; line-height: 1; }
   .result h2 { color: #4338ca; margin: 8px 0 6px; font-size: 1.25rem; }
 
-  .big-score {
-    font-size: 3rem;
-    font-weight: 800;
-    color: #4338ca;
-    line-height: 1.1;
-  }
-
+  .big-score { font-size: 3rem; font-weight: 800; color: #4338ca; line-height: 1.1; }
   .percent { font-size: 1.1rem; font-weight: 700; color: #8b5cf6; margin-bottom: 8px; }
-
   .msg { color: #475569; margin: 10px auto 0; max-width: 460px; line-height: 1.55; }
 
   .breakdown {
@@ -298,7 +269,6 @@
     <div class="progress-text">Выполнено: <span id="answered">0</span> / <span id="total">20</span></div>
   </header>
 
-  <!-- ===== Данные ученика ===== -->
   <section class="card">
     <h2>Данные ученика</h2>
     <p class="instr">Заполни перед проверкой. Поля со звёздочкой обязательны.</p>
@@ -332,10 +302,10 @@
 /* ============================================================
    НАСТРОЙКА ОТПРАВКИ
    ============================================================ */
-// ⚠️ Замените на ваш Access Key с https://web3forms.com
-//    Рекомендуется ограничить ключ доменом сайта в личном кабинете.
-const WEB3FORMS_ACCESS_KEY = 'YOUR_ACCESS_KEY_HERE';
-const CONFIGURED = WEB3FORMS_ACCESS_KEY && WEB3FORMS_ACCESS_KEY !== 'YOUR_ACCESS_KEY_HERE';
+// Ключ из личного кабинета Web3Forms.
+// ⚠️ Ограничьте его доменом сайта в кабинете Web3Forms.
+const WEB3FORMS_ACCESS_KEY = 'e2af523b-6a5e-401f-abe6-ec49b35478b9';
+const CONFIGURED = !!WEB3FORMS_ACCESS_KEY && WEB3FORMS_ACCESS_KEY !== 'YOUR_ACCESS_KEY_HERE';
 
 /* ============================================================
    ДАННЫЕ ЗАДАНИЙ  (всего 20 баллов)
@@ -579,7 +549,7 @@ function updateProgress() {
 }
 
 /* ============================================================
-   ОЦЕНКА (без отправки)
+   ОЦЕНКА
    ============================================================ */
 function evaluate() {
   state.checked = true;
@@ -668,16 +638,15 @@ async function submitToWeb3Forms(payload) {
     },
     body: JSON.stringify(payload)
   });
-  if (!res.ok) {
-    let msg = 'HTTP ' + res.status;
-    try { const j = await res.json(); if (j && j.message) msg = j.message; } catch (_) {}
-    throw new Error(msg);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.success) {
+    throw new Error(data.message || ('HTTP ' + res.status));
   }
-  return res.json();
+  return data;
 }
 
 /* ============================================================
-   ГЛАВНЫЙ ОБРАБОТЧИК: ПРОВЕРИТЬ И ОТПРАВИТЬ
+   ГЛАВНЫЙ ОБРАБОТЧИК
    ============================================================ */
 async function handleCheckAndSend() {
   if (state.submitted || state.sending) return;
@@ -700,7 +669,7 @@ async function handleCheckAndSend() {
     ? { score: state.score, breakdown: state.breakdown }
     : evaluate();
 
-  // 3. Если Access Key не задан — просто показываем результат локально
+  // 3. Ключ не задан — локальный режим
   if (!CONFIGURED) {
     showSendStatus(
       'ℹ️ Отправка учителю не настроена (не указан Access Key Web3Forms). Баллы посчитаны локально и показаны ниже.',
@@ -718,25 +687,35 @@ async function handleCheckAndSend() {
   hideSendStatus();
 
   const pct = Math.round((evaluated.score / TOTAL_POINTS) * 100);
+
+  // Безопасная «почта для ответа» — учитель видит имя и класс в теме,
+  // а адрес нужен, чтобы Web3Forms принял форму.
+  const safeEmail = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.|\.$/g, '') || 'student';
+
   const payload = {
     access_key: WEB3FORMS_ACCESS_KEY,
     subject: `Spotlight 4 — ${name}, ${cls} (${evaluated.score}/${TOTAL_POINTS})`,
     from_name: 'English Check — Spotlight 4',
     name: name,
-    class: cls,
+    email: `${safeEmail}@example.com`,
+    student_class: cls,
     score: `${evaluated.score} / ${TOTAL_POINTS}`,
     percent: `${pct}%`,
+    message:
+      `Ученик: ${name}\n` +
+      `Класс: ${cls}\n` +
+      `Результат: ${evaluated.score} из ${TOTAL_POINTS} (${pct}%)`,
     breakdown: evaluated.breakdown.map(b => `${b.title}: ${b.score}/${b.max}`).join('\n'),
-    answers_detail: buildAnswersDetail()
+    answers_detail: buildAnswersDetail(),
+    botcheck: false
   };
 
   try {
-    const result = await submitToWeb3Forms(payload);
-    if (!result || !result.success) {
-      throw new Error((result && result.message) || 'Сервер отклонил отправку');
-    }
+    await submitToWeb3Forms(payload);
 
-    // Успех — блокируем навсегда (до перезагрузки страницы)
     state.submitted = true;
     state.sending = false;
     checkBtn.textContent = '✓ Отправлено учителю';
@@ -747,7 +726,6 @@ async function handleCheckAndSend() {
     );
 
   } catch (err) {
-    // Ошибка — разрешаем повтор по кнопке
     state.sending = false;
     checkBtn.textContent = 'Отправить ещё раз';
     checkBtn.disabled = false;
@@ -791,13 +769,10 @@ function showResult(score, breakdown) {
 }
 
 /* ============================================================
-   ПРИВЯЗКА КНОПКИ
+   ПРИВЯЗКА И СТАРТ
    ============================================================ */
 checkBtn.addEventListener('click', handleCheckAndSend);
 
-/* ============================================================
-   СТАРТ
-   ============================================================ */
 document.getElementById('total').textContent = TOTAL_POINTS;
 render();
 updateProgress();
